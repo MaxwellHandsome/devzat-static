@@ -231,7 +231,7 @@ func hangCMD(rest string, u *User) {
 }
 
 func clearCMD(_ string, u *User) {
-	u.term.Write([]byte("\033[H\033[2J"))
+	_, _ = u.term.Write([]byte("\033[H\033[2J"))
 }
 
 // If rest is empty, run the clear command and return true.
@@ -335,7 +335,7 @@ func ticCMD(rest string, u *User) {
 	} else {
 		currentPlayer = tictactoe.X
 	}
-	if !(tttGame.Condition() == tictactoe.NotEnd) {
+	if tttGame.Condition() != tictactoe.NotEnd {
 		u.room.broadcast(NewDevbotMessage(tttGame.Condition().String()))
 		currentPlayer = tictactoe.X
 		tttGame = new(tictactoe.Board)
@@ -740,11 +740,12 @@ Thanks to Caleb Denio for lending his server!`))
 }
 
 func catCMD(line string, u *User) {
-	if line == "" {
+	switch line {
+	case "":
 		u.room.broadcast(NewDevbotMessage("usage: cat [-benstuv] [file ...]"))
-	} else if line == "README.md" {
+	case "README.md":
 		helpCMD(line, u)
-	} else {
+	default:
 		u.room.broadcast(NewDevbotMessage("cat: " + line + ": Permission denied"))
 	}
 }

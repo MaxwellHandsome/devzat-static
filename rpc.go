@@ -326,7 +326,7 @@ func sendMessageToPlugins(msg PluginMessage, excludePluginToken string) {
 			}
 			l.channel <- &pb.Event{
 				Room: msg.room,
-				From: msg.Message.getMessageSenderName(),
+				From: msg.getMessageSenderName(),
 				Msg:  msg.text,
 			}
 		}
@@ -349,7 +349,7 @@ func getMiddlewareResult(msg PluginMessage, excludePluginToken string) string {
 		}
 		ListenersMiddleware[i].channel <- &pb.Event{
 			Room: msg.room,
-			From: msg.Message.getMessageSenderName(),
+			From: msg.getMessageSenderName(),
 			Msg:  msg.text,
 		}
 		if res := (<-ListenersMiddleware[i].channel).(*pb.ListenerClientData_Response).Response.Msg; res != nil {
@@ -383,7 +383,7 @@ func initTokens() {
 		}
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	j, err := io.ReadAll(f)
 	if err != nil {
 		Log.Println("Error reading tokens file:", err)
@@ -405,7 +405,7 @@ func initTokens() {
 		for i := range s {
 			Tokens[s[i].Token] = s[i].Data
 		}
-		f.Close()
+		_ = f.Close()
 		saveTokens()
 	}
 }
@@ -415,7 +415,7 @@ func saveTokens() {
 	if err != nil {
 		Log.Println(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	data, err := json.Marshal(Tokens)
 	if err != nil {
 		Log.Println("Error encoding tokens file:", err)

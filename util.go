@@ -98,7 +98,7 @@ func autogenCommands(cmds []CMD) string {
 	for _, cmd := range cmds {
 		w.Write([]byte("   " + Chalk.Bold(cmd.name) + "\t" + cmd.argsInfo + "\t_" + cmd.info + "_  \n")) //nolint:errcheck // bytes.Buffer is never going to err out
 	}
-	w.Flush()
+	_ = w.Flush()
 	return b.String()
 }
 
@@ -146,7 +146,7 @@ func mdRender(a string, beforeMessageLen int, lineWidth int, imageCache map[stri
 	glamourStyle.Document.Margin = nil
 	glamourStyle.Image = ansi.StylePrimitive{Format: "\n<img>{{.text}}</img>\n"}
 	glamourStyle.ImageText.Format = "Image: {{.text}}"
-	glamourStyle.Table.StyleBlock.StylePrimitive.Prefix = "\x1b[0m" // ansi reset: hack to stop space in front of table from being erased
+	glamourStyle.Table.Prefix = "\x1b[0m" // ansi reset: hack to stop space in front of table from being erased
 	r, _ := glamour.NewTermRenderer(glamour.WithEmoji(), glamour.WithStyles(glamourStyle), glamour.WithWordWrap(lineWidth-beforeMessageLen), glamour.WithPreservedNewLines())
 	md, err := r.Render(a)
 	if err != nil {
@@ -211,7 +211,7 @@ func imgRender(img image.Image, width int) string {
 		for x := 0; x < img.Bounds().Dx(); x++ {
 			r1, g1, b1, _ := img.At(x, y).RGBA()
 			r2, g2, b2, _ := img.At(x, y+1).RGBA()
-			builder.WriteString(fmt.Sprintf("\x1b[38;2;%d;%d;%dm\x1b[48;2;%d;%d;%dm▀", r1/256, g1/256, b1/256, r2/256, g2/256, b2/256))
+			fmt.Fprintf(&builder, "\x1b[38;2;%d;%d;%dm\x1b[48;2;%d;%d;%dm▀", r1/256, g1/256, b1/256, r2/256, g2/256, b2/256)
 		}
 		builder.WriteString("\x1b[0m\n")
 	}
@@ -253,7 +253,7 @@ func saveBans() {
 		Log.Println(err)
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	j := json.NewEncoder(f)
 	j.SetIndent("", "   ")
 	err = j.Encode(Bans)
@@ -272,7 +272,7 @@ func readBans() {
 		}
 		return
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	err = json.NewDecoder(f).Decode(&Bans)
 	if err != nil {
 		MainRoom.broadcast(NewDevbotMessage("error reading bans: " + err.Error()))
@@ -483,7 +483,7 @@ func checkKey(keyPath string) {
 		Log.Printf("Error while creating a file for the private key: %v\n", err)
 		return
 	}
-	defer privkeyFile.Close()
+	defer func() { _ = privkeyFile.Close() }()
 	blk, err := cryptoSSH.MarshalPrivateKey(privkey, "")
 	if err != nil {
 		Log.Printf("Error while marshalling private key: %v\n", err)

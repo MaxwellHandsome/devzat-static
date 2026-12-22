@@ -57,7 +57,7 @@ func (al *adminLog) formatLogsFull() []string {
 
 type AdminLogWriter struct{}
 
-func (_ AdminLogWriter) Write(p []byte) (int, error) {
+func (AdminLogWriter) Write(p []byte) (int, error) {
 	globalAdminLog.addLine(p)
 	return len(p), nil
 }

@@ -1,11 +1,16 @@
 name: Build Devzat
 
 on:
-  push:
-    branches:
-      - main # Make sure we don't push bad code to main
-  pull_request:
+  workflow_dispatch:
   workflow_call:
+    inputs:
+      release_tag:
+        description: "Release tag to upload built binaries to"
+        required: false
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   build_devzat:
@@ -14,14 +19,16 @@ jobs:
         include:
           - { on: macos-latest, goarch: arm64, goos: darwin }
           - { on: ubuntu-latest, goarch: amd64, goos: linux }
+          - { on: ubuntu-latest, goarch: amd64, goos: linux, cgo_enabled: "0", suffix: -static }
           - { on: ubuntu-24.04-arm, goarch: arm64, goos: linux }
+          - { on: ubuntu-24.04-arm, goarch: arm64, goos: linux, cgo_enabled: "0", suffix: -static }
           - { on: windows-latest, goarch: amd64, goos: windows, ext: .exe }
 
     runs-on: ${{ matrix.on }}
 
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version: "1.25.0"
           check-latest: true
@@ -31,15 +38,19 @@ jobs:
         run: |
           echo "GOOS=${{matrix.goos}}" >> "$GITHUB_ENV"
           echo "GOARCH=${{matrix.goarch}}" >> "$GITHUB_ENV"
-          echo "BIN=devzat-${{matrix.goos}}-${{matrix.goarch}}${{matrix.ext}}" >> "$GITHUB_ENV"
+          if [ -n "${{matrix.cgo_enabled}}" ]; then
+            echo "CGO_ENABLED=${{matrix.cgo_enabled}}" >> "$GITHUB_ENV"
+          fi
+          echo "BIN=devzat-${{matrix.goos}}-${{matrix.goarch}}${{matrix.suffix}}${{matrix.ext}}" >> "$GITHUB_ENV"
 
       - name: Build
         shell: bash
         run: go build -o "$BIN" -ldflags "-w -s -X 'main.unameCommit=$(git rev-parse HEAD)' -X 'main.unameTime=$(date)'"; ls -l
       - run: go test
 
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{env.BIN}}
-          path: ${{env.BIN}}
+      - name: Upload to Release
+        if: ${{ inputs.release_tag != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release_tag }}" "$BIN" --clobber

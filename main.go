@@ -113,7 +113,7 @@ func (t *tz) MarshalJSON() ([]byte, error) {
 	if t.Location == nil {
 		return json.Marshal("")
 	}
-	return json.Marshal(t.Location.String())
+	return json.Marshal(t.String())
 }
 
 type backlogMessage struct {
@@ -153,7 +153,7 @@ func main() {
 	// read tor list from https://www.dan.me.uk/torlist/?exit
 	resp, err := http.Get("https://www.dan.me.uk/torlist/?exit")
 	if err == nil {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
 			Log.Println(err)
@@ -169,7 +169,7 @@ func main() {
 		go keepSessionAlive(s)
 		u := newUser(s)
 		if u == nil {
-			s.Close()
+			_ = s.Close()
 			return
 		}
 		defer protectFromPanic()
@@ -371,7 +371,7 @@ func newUser(s ssh.Session) *User {
 	pty, winChan, isPty := s.Pty()
 	w := pty.Window.Width
 	if !isPty { // only support pty joins
-		term.Write([]byte("Devzat does not allow non-pty joins. What are you trying to pull here?"))
+		_, _ = term.Write([]byte("Devzat does not allow non-pty joins. What are you trying to pull here?"))
 		return nil
 	}
 	if w <= 0 { // strange terminals
@@ -418,7 +418,7 @@ func newUser(s ssh.Session) *User {
 	if TORIPs[u.addr] {
 		Log.Println("Rejected " + u.Name + " [" + host + "] (Tor IP)")
 		u.writeln(NewDevbotMessage("**You are not allowed to join as you are using a Tor IP**"))
-		s.Close()
+		_ = s.Close()
 		return nil
 	}
 
@@ -437,7 +437,7 @@ func newUser(s ssh.Session) *User {
 				when := time.Until(banInfo.UnbanTime)
 				u.writeln(NewDevbotMessage("You will be unbaned in " + printPrettyDuration(when) + "."))
 			}
-			s.Close()
+			_ = s.Close()
 			return nil
 		}
 	}
@@ -445,10 +445,10 @@ func newUser(s ssh.Session) *User {
 	if Config.Private {
 		_, isOnAllowlist := Config.Allowlist[u.id]
 		_, isAdmin := Config.Admins[u.id]
-		if !(isAdmin || isOnAllowlist) {
+		if !isAdmin && !isOnAllowlist {
 			Log.Println("Rejected " + u.Name + " [" + u.id + "] (not on allowlist)")
 			u.writeln(NewDevbotMessage("You are not on the allowlist of this private server. If this is a mistake, send your id (" + u.id + ") to the admin so that they can add you."))
-			s.Close()
+			_ = s.Close()
 			return nil
 		}
 	}
@@ -491,7 +491,7 @@ func newUser(s ssh.Session) *User {
 		}
 		if err = u.pickUsernameQuietly(stripansi.Strip(u.Name)); err != nil && !timedOut {
 			Log.Println(err)
-			s.Close()
+			_ = s.Close()
 			s = nil // marker so we know to exit
 		}
 		timeoutChan <- true
@@ -501,7 +501,7 @@ func newUser(s ssh.Session) *User {
 	case <-time.After(time.Minute):
 		Log.Println("Timeout for user", stripansi.Strip(u.Name), "with ID", u.id)
 		timedOut = true
-		s.Close()
+		_ = s.Close()
 		return nil
 	case <-timeoutChan:
 		if s == nil {
@@ -596,7 +596,7 @@ func (u *User) close(msg string) {
 	if u.session == nil {
 		return
 	}
-	u.session.Close()
+	_ = u.session.Close()
 	u.session = nil
 	err := u.savePrefs()
 	if err != nil {
@@ -738,9 +738,9 @@ func (u *User) writelnWithImageCache(msg Message, cache map[string]image.Image) 
 // Write to the right of the User's window
 func (u *User) rWriteln(msg string) {
 	if u.winWidth-lenString(msg) > 0 {
-		u.term.Write([]byte(strings.Repeat(" ", u.winWidth-lenString(msg)) + msg + "\n"))
+		_, _ = u.term.Write([]byte(strings.Repeat(" ", u.winWidth-lenString(msg)) + msg + "\n"))
 	} else {
-		u.term.Write([]byte(msg + "\n"))
+		_, _ = u.term.Write([]byte(msg + "\n"))
 	}
 }
 
@@ -952,7 +952,7 @@ func (u *User) repl() {
 		if hasNewlines {
 			calculateLinesTaken(u, u.Name+": "+line, u.winWidth)
 		} else {
-			u.term.Write([]byte(strings.Repeat("\033[A\033[2K", int(math.Ceil(float64(lenString(u.Name+line)+2)/(float64(u.winWidth))))))) // basically, ceil(length of line divided by term width)
+			_, _ = u.term.Write([]byte(strings.Repeat("\033[A\033[2K", int(math.Ceil(float64(lenString(u.Name+line)+2)/(float64(u.winWidth))))))) // basically, ceil(length of line divided by term width)
 		}
 
 		if line == "" {
@@ -985,7 +985,7 @@ func calculateLinesTaken(u *User, s string, width int) {
 	//Log.Println("`"+s+"`", "width", width)
 	pos := 0
 	//lines := 1
-	u.term.Write([]byte("\033[A\033[2K"))
+	_, _ = u.term.Write([]byte("\033[A\033[2K"))
 	currLine := ""
 	for _, c := range s {
 		pos++
@@ -996,7 +996,7 @@ func calculateLinesTaken(u *User, s string, width int) {
 		if c == '\n' || pos > width {
 			pos = 1
 			//lines++
-			u.term.Write([]byte("\033[A\033[2K"))
+			_, _ = u.term.Write([]byte("\033[A\033[2K"))
 		}
 		//Log.Println(string(c), "`"+currLine+"`", "pos", pos, "lines", lines)
 	}
